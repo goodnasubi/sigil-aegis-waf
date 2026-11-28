@@ -103,12 +103,14 @@ def main():
         # オーケストレーターが停止していないか確認
         if not is_orchestrator_alive():
             log("警告: オーケストレーターが停止しています。再起動を試みます。")
-            subprocess.Popen(
-                ["python3", "scripts/orchestrate_fuzz.py"],
-                cwd=REPO_ROOT,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL
-            )
+            with open(Path("/home/antigravity/orchestrator.log"), "a") as f_out:
+                subprocess.Popen(
+                    ["python3", "-u", str(REPO_ROOT / "scripts/orchestrate_fuzz.py")],
+                    cwd=REPO_ROOT,
+                    stdout=f_out,
+                    stderr=f_out,
+                    start_new_session=True,
+                )
             time.sleep(10)
 
         time.sleep(30)

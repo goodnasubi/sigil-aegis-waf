@@ -234,6 +234,124 @@ def run_single_target(target_id: int, duration_secs: int = 3605):
         "end_time": time.strftime('%Y-%m-%d %H:%M:%S UTC', time.gmtime(t_end)),
         "wall_time_seconds": wall_elapsed,
     }
+def is_pid_alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+        return True
+    except OSError:
+        return False
+
+def check_pid_cmdline(pid: int, expected_fragment: str) -> bool:
+    cmd_file = Path(f"/proc/{pid}/cmdline")
+    if not cmd_file.exists():
+        return False
+    try:
+        data = cmd_file.read_bytes().decode("utf-8", errors="replace").replace("\x00", " ")
+        return expected_fragment in data
+    except Exception:
+        return False
+
+def find_running_target(target_id: int):
+    """実行中のターゲットプロセス (評価器, ネイティブ) があれば (eval_pid, native_pid, elapsed_secs) を返す"""
+    eval_pid = None
+    native_pid = None
+    for p in Path("/proc").glob("[0-9]*"):
+        try:
+            pid = int(p.name)
+            cmdline = (p / "cmdline").read_bytes().decode("utf-8", errors="replace").replace("\x00", " ")
+            if f"run_target_timed {target_id} " in cmdline or f"run_target_timed {target_id}\n" in cmdline:
+                if "sigil" in cmdline:
+                    eval_pid = pid
+                elif f"fuzz_native_{target_id}" in cmdline:
+                    native_pid = pid
+            elif f"fuzz_native_{target_id} {target_id} " in cmdline or f"fuzz_native_{target_id} " in cmdline:
+                native_pid = pid
+        except Exception:
+            pass
+
+    if target_id == 0:
+        if is_pid_alive(12455) and check_pid_cmdline(12455, "run_target_timed 0"):
+            eval_pid = 12455
+        if is_pid_alive(12456) and check_pid_cmdline(12456, "fuzz_native_0"):
+            native_pid = 12456
+
+    if eval_pid and native_pid:
+        try:
+            res = subprocess.run(["ps", "-o", "etimes=", "-p", str(eval_pid)], capture_output=True, text=True, check=True)
+            elapsed_secs = int(res.stdout.strip())
+        except Exception:
+            elapsed_secs = 0
+        return eval_pid, native_pid, elapsed_secs
+    return None
+
+def attach_existing_target(target_id: int, eval_pid: int, native_pid: int, elapsed_secs: int, duration_secs: int = 3605):
+    target_info = TARGETS[target_id]
+    target_name = target_info["name"]
+    seeds = TARGET_SEEDS[target_id]
+    t_start = time.time() - elapsed_secs
+    log(f"=== Target {target_id} ({target_name}) 既存PID検出: 評価器={eval_pid}, ネイティブ={native_pid} (経過: {elapsed_secs}s, 目標: {duration_secs}s) ===")
+    log("既存プロセスにアタッチし、完了を待機します。")
+
+    eval_log = WORK_DIR / f"target_{target_id}_evaluator.log"
+    native_log = WORK_DIR / f"target_{target_id}_native.log"
+
+    last_log = time.time()
+    while True:
+        e_alive = is_pid_alive(eval_pid)
+        n_alive = is_pid_alive(native_pid)
+        if not e_alive and not n_alive:
+            break
+        time.sleep(10)
+        now = time.time()
+        if now - last_log >= 60:
+            elapsed = now - t_start
+            e_st = "RUNNING" if e_alive else "EXITED"
+            n_st = "RUNNING" if n_alive else "EXITED"
+            log(f"[{elapsed:6.1f}s / {duration_secs}s] Target {target_id} ({target_name}) [既存アタッチ待機] | 評価器: {e_st} | ネイティブ: {n_st}")
+            last_log = now
+
+    t_end = time.time()
+    wall_elapsed = t_end - t_start
+    log(f"Target {target_id} 実行終了 (所要時間: {wall_elapsed:.2f}s)")
+
+    eval_out = eval_log.read_text(encoding="utf-8", errors="replace") if eval_log.exists() else ""
+    native_out = native_log.read_text(encoding="utf-8", errors="replace") if native_log.exists() else ""
+
+    e_ok, e_iters, e_ns = parse_output(eval_out)
+    n_ok, n_iters, n_ns = parse_output(native_out)
+
+    e_res = {
+        "mode": "evaluator",
+        "returncode": 0 if e_ok else 1,
+        "success": e_ok,
+        "iterations": e_iters,
+        "elapsed_seconds": e_ns / 1e9 if e_ns > 0 else wall_elapsed,
+        "wall_time_seconds": wall_elapsed,
+        "crashes": 0 if e_ok else 1,
+        "hangs": 0,
+        "seed": seeds[0],
+    }
+    n_res = {
+        "mode": "native",
+        "returncode": 0 if n_ok else 1,
+        "success": n_ok,
+        "iterations": n_iters,
+        "elapsed_seconds": n_ns / 1e9 if n_ns > 0 else wall_elapsed,
+        "wall_time_seconds": wall_elapsed,
+        "crashes": 0 if n_ok else 1,
+        "hangs": 0,
+        "seed": seeds[1],
+    }
+    result = {
+        "target_id": target_id,
+        "target_name": target_name,
+        "slug": target_info["slug"],
+        "evaluator": e_res,
+        "native": n_res,
+        "start_time": time.strftime('%Y-%m-%d %H:%M:%S UTC', time.gmtime(t_start)),
+        "end_time": time.strftime('%Y-%m-%d %H:%M:%S UTC', time.gmtime(t_end)),
+        "wall_time_seconds": wall_elapsed,
+    }
     return result
 
 def main():
@@ -258,7 +376,12 @@ def main():
             log(f"Target {t_id} は既に完了しているためスキップします。")
             continue
 
-        res = run_single_target(t_id, duration_secs=3605)
+        running = find_running_target(t_id)
+        if running:
+            eval_pid, native_pid, elapsed_secs = running
+            res = attach_existing_target(t_id, eval_pid, native_pid, elapsed_secs, duration_secs=3605)
+        else:
+            res = run_single_target(t_id, duration_secs=3605)
         all_results[t_id] = res
 
         results_list = [all_results[k] for k in sorted(all_results.keys())]
