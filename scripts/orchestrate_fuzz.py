@@ -234,6 +234,7 @@ def run_single_target(target_id: int, duration_secs: int = 3605):
         "end_time": time.strftime('%Y-%m-%d %H:%M:%S UTC', time.gmtime(t_end)),
         "wall_time_seconds": wall_elapsed,
     }
+    return result
 def is_pid_alive(pid: int) -> bool:
     try:
         os.kill(pid, 0)
@@ -365,13 +366,28 @@ def main():
         try:
             with open(RESULTS_JSON, "r", encoding="utf-8") as f:
                 prev = json.load(f)
-                for item in prev:
-                    all_results[item["target_id"]] = item
-        except Exception:
+                if isinstance(prev, list):
+                    for item in prev:
+                        if item and isinstance(item, dict) and "target_id" in item:
+                            all_results[item["target_id"]] = item
+                elif isinstance(prev, dict):
+                    for k, item in prev.items():
+                        if item and isinstance(item, dict) and "target_id" in item:
+                            all_results[item["target_id"]] = item
+        except Exception as e:
+            log(f"既存結果の読み込みエラー: {e}")
             all_results = {}
 
-    # Target 0 から 4 を順次実行
-    for t_id in range(5):
+    start_target = 0
+    if len(sys.argv) > 1:
+        try:
+            start_target = int(sys.argv[1])
+            log(f"引数指定: Target {start_target} から開始します。")
+        except ValueError:
+            pass
+
+    # Target を順次実行
+    for t_id in range(start_target, 5):
         if t_id in all_results:
             log(f"Target {t_id} は既に完了しているためスキップします。")
             continue
