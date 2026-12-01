@@ -1,0 +1,152 @@
+[
+  {
+    "target_id": 0,
+    "target_name": "ポリシー JSON",
+    "slug": "policy_json",
+    "evaluator": {
+      "mode": "evaluator",
+      "returncode": 0,
+      "success": true,
+      "iterations": 7233500,
+      "elapsed_seconds": 3605.260984937,
+      "wall_time_seconds": 49660.16982626915,
+      "crashes": 0,
+      "hangs": 0,
+      "seed": 20261128
+    },
+    "native": {
+      "mode": "native",
+      "returncode": 0,
+      "success": true,
+      "iterations": 14642000,
+      "elapsed_seconds": 3605.084036234,
+      "wall_time_seconds": 49660.16982626915,
+      "crashes": 0,
+      "hangs": 0,
+      "seed": 20261129
+    },
+    "start_time": "2026-11-28 19:13:10 UTC",
+    "end_time": "2026-11-29 09:00:50 UTC",
+    "wall_time_seconds": 49660.16982626915
+  },
+  {
+    "target_id": 1,
+    "target_name": "CIDR 表",
+    "slug": "cidr_table",
+    "evaluator": {
+      "mode": "evaluator",
+      "returncode": 0,
+      "success": true,
+      "iterations": 10791500,
+      "elapsed_seconds": 3605.09138295,
+      "wall_time_seconds": 13907.92,
+      "crashes": 0,
+      "hangs": 0,
+      "seed": 20261130
+    },
+    "native": {
+      "mode": "native",
+      "returncode": 0,
+      "success": true,
+      "iterations": 22114000,
+      "elapsed_seconds": 3605.103323189,
+      "wall_time_seconds": 13907.92,
+      "crashes": 0,
+      "hangs": 0,
+      "seed": 20261201
+    },
+    "start_time": "2026-11-29 09:00:52 UTC",
+    "end_time": "2026-11-29 12:52:42 UTC",
+    "wall_time_seconds": 13907.92
+  },
+  {
+    "target_id": 2,
+    "target_name": "経路表",
+    "slug": "route_table",
+    "evaluator": {
+      "mode": "evaluator",
+      "returncode": 0,
+      "success": true,
+      "iterations": 14683500,
+      "elapsed_seconds": 3605.091266034,
+      "wall_time_seconds": 16996.56436109543,
+      "crashes": 0,
+      "hangs": 0,
+      "seed": 20261202
+    },
+    "native": {
+      "mode": "native",
+      "returncode": 0,
+      "success": true,
+      "iterations": 28511500,
+      "elapsed_seconds": 3605.043617241,
+      "wall_time_seconds": 16996.56436109543,
+      "crashes": 0,
+      "hangs": 0,
+      "seed": 20261203
+    },
+    "start_time": "2026-11-29 13:40:06 UTC",
+    "end_time": "2026-11-29 18:23:23 UTC",
+    "wall_time_seconds": 16996.56436109543
+  },
+  {
+    "target_id": 3,
+    "target_name": "PROXY v2",
+    "slug": "proxy_v2",
+    "evaluator": {
+      "mode": "evaluator",
+      "returncode": 0,
+      "success": true,
+      "iterations": 77914500,
+      "elapsed_seconds": 3605.004972202,
+      "wall_time_seconds": 51158.35288977623,
+      "crashes": 0,
+      "hangs": 0,
+      "seed": 20261204
+    },
+    "native": {
+      "mode": "native",
+      "returncode": 0,
+      "success": true,
+      "iterations": 89367500,
+      "elapsed_seconds": 3605.017631326,
+      "wall_time_seconds": 51158.35288977623,
+      "crashes": 0,
+      "hangs": 0,
+      "seed": 20261205
+    },
+    "start_time": "2026-11-29 18:23:26 UTC",
+    "end_time": "2026-11-30 08:36:04 UTC",
+    "wall_time_seconds": 51158.35288977623
+  },
+  {
+    "target_id": 4,
+    "target_name": "HTTP 解析と検査の経路",
+    "slug": "http_inspect",
+    "evaluator": {
+      "mode": "evaluator",
+      "returncode": 0,
+      "success": true,
+      "iterations": 3550500,
+      "elapsed_seconds": 3605.323120202,
+      "wall_time_seconds": 93706.83080029488,
+      "crashes": 0,
+      "hangs": 0,
+      "seed": 20261206
+    },
+    "native": {
+      "mode": "native",
+      "returncode": 0,
+      "success": true,
+      "iterations": 10734000,
+      "elapsed_seconds": 3605.084115252,
+      "wall_time_seconds": 93706.83080029488,
+      "crashes": 0,
+      "hangs": 0,
+      "seed": 20261207
+    },
+    "start_time": "2026-11-30 08:36:07 UTC",
+    "end_time": "2026-12-01 10:37:54 UTC",
+    "wall_time_seconds": 93706.83080029488
+  }
+]
