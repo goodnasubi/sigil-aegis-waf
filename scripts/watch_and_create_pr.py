@@ -9,8 +9,12 @@ import os
 import subprocess
 import time
 from pathlib import Path
+from typing import Optional
 
 REPO_ROOT = Path("/home/antigravity/goodnasubi/sigil-aegis-waf")
+REPO_SLUG = "goodnasubi/sigil-aegis-waf"
+BASE_BRANCH = "main"
+HEAD_BRANCH = "agy/E/9-long-fuzzing"
 FLAG_FILE = Path("/tmp/fuzz_completed.flag")
 LOG_FILE = Path("/home/antigravity/watcher.log")
 
@@ -26,11 +30,36 @@ def is_orchestrator_alive():
     res = subprocess.run(cmd, shell=True, capture_output=True, text=True)
     return bool(res.stdout.strip())
 
-def create_pr():
+def has_staged_changes(repo_root: Path = REPO_ROOT) -> bool:
+    cmd = ["git", "diff", "--cached", "--quiet"]
+    res = subprocess.run(cmd, cwd=repo_root, capture_output=True, text=True)
+    if res.returncode == 0:
+        return False
+    if res.returncode == 1:
+        return True
+    raise subprocess.CalledProcessError(
+        res.returncode, cmd, output=res.stdout, stderr=res.stderr
+    )
+
+def find_existing_pr(repo_root: Path = REPO_ROOT) -> Optional[str]:
+    cmd = [
+        "gh", "pr", "list",
+        "--repo", REPO_SLUG,
+        "--base", BASE_BRANCH,
+        "--head", HEAD_BRANCH,
+        "--state", "open",
+        "--json", "url",
+        "--jq", '.[0].url // ""',
+    ]
+    res = subprocess.run(cmd, cwd=repo_root, capture_output=True, text=True, check=True)
+    url = res.stdout.strip()
+    return url or None
+
+def create_pr(repo_root: Path = REPO_ROOT) -> str:
     log("ファジング完了フラグを検知しました。記録文書のコミットと PR 作成を開始します。")
 
     # git add
-    subprocess.run(["git", "add", "docs/records/"], cwd=REPO_ROOT, check=True)
+    subprocess.run(["git", "add", "docs/records/"], cwd=repo_root, check=True)
 
     commit_msg = """docs(fuzz): 全5対象の長時間ファジング結果を記録に追加
 
@@ -42,12 +71,20 @@ Agent: antigravity
 Agent-Model: gemini-3.8-flash-medium
 Agent-Env: remote"""
 
-    subprocess.run(["git", "commit", "-m", commit_msg], cwd=REPO_ROOT, check=True)
-    log("コミット完了")
+    if has_staged_changes(repo_root):
+        subprocess.run(["git", "commit", "-m", commit_msg], cwd=repo_root, check=True)
+        log("コミット完了")
+    else:
+        log("ステージング済みの変更がないためコミットをスキップし、公開手順を再開します。")
 
     # git push
-    subprocess.run(["git", "push", "origin", "agy/E/9-long-fuzzing"], cwd=REPO_ROOT, check=True)
+    subprocess.run(["git", "push", "origin", HEAD_BRANCH], cwd=repo_root, check=True)
     log("プッシュ完了")
+
+    existing_pr = find_existing_pr(repo_root)
+    if existing_pr:
+        log(f"既存のオープン PR を確認したため作成をスキップします: {existing_pr}")
+        return existing_pr
 
     # gh pr create
     pr_body = """## 概要
@@ -78,14 +115,16 @@ Closes #9
 
     pr_cmd = [
         "gh", "pr", "create",
-        "--repo", "goodnasubi/sigil-aegis-waf",
-        "--base", "main",
-        "--head", "agy/E/9-long-fuzzing",
+        "--repo", REPO_SLUG,
+        "--base", BASE_BRANCH,
+        "--head", HEAD_BRANCH,
         "--title", "docs(fuzz): 全5対象の長時間ファジング結果の記録を追加",
         "--body", pr_body,
     ]
-    res = subprocess.run(pr_cmd, cwd=REPO_ROOT, capture_output=True, text=True, check=True)
-    log(f"PR 作成完了: {res.stdout.strip()}")
+    res = subprocess.run(pr_cmd, cwd=repo_root, capture_output=True, text=True, check=True)
+    pr_url = res.stdout.strip()
+    log(f"PR 作成完了: {pr_url}")
+    return pr_url
 
 def main():
     log("ウォッチャー起動: オーケストレーターの完了待機中...")
