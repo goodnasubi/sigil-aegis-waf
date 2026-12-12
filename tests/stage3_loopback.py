@@ -1,6 +1,7 @@
 import ipaddress
 import json
 import os
+import queue
 import socket
 import subprocess
 import sys
@@ -80,16 +81,32 @@ class Stage3Loopback(unittest.TestCase):
                     if not recovered.is_set():
                         recovered.wait(3)
                         continue
-                    with socket.create_connection(("127.0.0.1", collector), timeout=2) as upstream:
-                        upstream.sendall(line)
-                        with upstream.makefile("rb") as stream:
-                            ack = stream.readline()
-                    received.append((line, ack))
+                    # 回復後は、Argus への転送の完了を待たずにゲートウェイへ ACK を返す。Argus は 1 件ごとに DB へコミットするため、
+                    # 1 往復が 150〜350 ms かかり、ゲートウェイの送信の期限（200 ms）に近い。待つと、累積値の送信列
+                    # （損失・要求数・検出数・判定時間の十数行）が途中で期限切れになり、次の周期（5 秒後）まで再送されず、試験が
+                    # 8 秒の待ちで落ちた（Issue #11）。転送は別のスレッドで順に行い、Argus の ACK は従来どおり記録・検証する。
                     try:
-                        incoming.sendall(ack)
+                        incoming.sendall(b"OK\n")
                     except OSError:
                         pass
+                    forward.put(line)
 
+        def forwarder():
+            while True:
+                line = forward.get()
+                if line is None:
+                    return
+                with socket.create_connection(("127.0.0.1", collector), timeout=5) as upstream:
+                    upstream.sendall(line)
+                    with upstream.makefile("rb") as stream:
+                        ack = stream.readline()
+                received.append((line, ack))
+
+        forward = queue.Queue()
+        relay_forward = threading.Thread(target=forwarder, daemon=True)
+        relay_forward.start()
+        self.addCleanup(relay_forward.join, 8)
+        self.addCleanup(forward.put, None)
         worker = threading.Thread(target=relay, daemon=True)
         worker.start()
         self.addCleanup(worker.join, 3)
