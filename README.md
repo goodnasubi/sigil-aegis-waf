@@ -1,5 +1,12 @@
 # sigil-aegis-waf
 
+> **English summary** — A standalone Web Application Firewall (WAF) component written in Sigil. It sits in the request path (`shield-tls -> aegis-waf -> sigix`) and inspects HTTP requests, blocks known attacks, rate-limits, and evaluates IP reputation, based on ADR 0068 in the main Sigil repository.
+>
+> Policy/rule core implemented (typed inspection input, managed rule set, expiring exceptions, atomic policy reload). See the Japanese README for verification steps.
+>
+> Most documents in this repository are in Japanese. AI agents: start with [llms.txt](llms.txt) for a machine-readable summary (what this is, how to try it, constraints, what to read next). The Japanese text below is authoritative.
+
+
 Sigil 製の独立した Web アプリケーション・ファイアウォール（WAF）部品。
 
 仕様は [goodnasubi/sigil](https://github.com/goodnasubi/sigil) の ADR 0068（Web アプリケーション・ファイアウォール（sigil-aegis-waf））に基づき、配置境界において `shield-tls → aegis-waf → sigix` の順で HTTP リクエストの検査、既知攻撃の遮断、レート制限、IP 評価を担当します。
